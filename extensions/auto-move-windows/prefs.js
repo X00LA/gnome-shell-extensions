@@ -80,15 +80,15 @@ const Widget = GObject.registerClass({
         workspaceColumn.add_attribute(workspaceRenderer, 'text', Columns.WORKSPACE);
         this._treeView.append_column(workspaceColumn);
 
-        let allWorkspaceColumn = new Gtk.TreeViewColumn({
+        let allWorkspacesColumn = new Gtk.TreeViewColumn({
             title: _('All Workspaces'),
             sort_column_id: Columns.ALLWORKSPACES,
         });
-        let allWorkspaceRenderer = new Gtk.CellRendererToggle({ activatable: true });
-        allWorkspaceRenderer.connect('toggled', this._allWorkspaceEdited.bind(this));
-        allWorkspaceColumn.pack_end(allWorkspaceRenderer, true);
-        allWorkspaceColumn.add_attribute(allWorkspaceRenderer, 'active', Columns.ALLWORKSPACES);
-        this._treeView.append_column(allWorkspaceColumn);
+        let allWorkspacesRenderer = new Gtk.CellRendererToggle({ activatable: true });
+        allWorkspacesRenderer.connect('toggled', this._allWorkspacesEdited.bind(this));
+        allWorkspacesColumn.pack_end(allWorkspacesRenderer, true);
+        allWorkspacesColumn.add_attribute(allWorkspacesRenderer, 'active', Columns.ALLWORKSPACES);
+        this._treeView.append_column(allWorkspacesColumn);
 
         scrolled.add(this._treeView);
 
@@ -210,7 +210,7 @@ const Widget = GObject.registerClass({
         this._changedPermitted = true;
     }
 
-    _allWorkspaceEdited(renderer, pathString, unused) {
+    _allWorkspacesEdited(renderer, pathString, unused) {
         let path = Gtk.TreePath.new_from_string(pathString);
         let [model_, iter] = this._store.get_iter(path);
         let appInfo = this._store.get_value(iter, Columns.APPINFO);
@@ -218,7 +218,7 @@ const Widget = GObject.registerClass({
         let oldToggle = this._store.get_value(iter, Columns.ALLWORKSPACES);
 
         this._changedPermitted = false;
-        this._changeAllWorkspaceItem(appInfo.get_id(), !oldToggle);
+        this._changeAllWorkspacesItem(appInfo.get_id(), !oldToggle);
         this._store.set_value(iter, Columns.ALLWORKSPACES, !oldToggle);
         this._changedPermitted = true;
     }
@@ -296,7 +296,7 @@ const Widget = GObject.registerClass({
         this._settings.set_strv(SETTINGS_KEY, currentItems);
     }
 
-    _changeAllWorkspaceItem(id, allWorkspaces) {
+    _changeAllWorkspacesItem(id, allWorkspaces) {
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
