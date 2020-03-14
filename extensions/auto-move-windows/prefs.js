@@ -20,10 +20,12 @@ const Columns = {
     ICON: 2,
     WORKSPACE: 3,
     ADJUSTMENT: 4,
+    ALLWORKSPACES: 5,
 };
 
-const Widget = GObject.registerClass(
-class Widget extends Gtk.Grid {
+const Widget = GObject.registerClass({
+    GTypeName: 'AutoMoveWindowsPrefsWidget',
+}, class Widget extends Gtk.Grid {
     _init(params) {
         super._init(params);
         this.set_orientation(Gtk.Orientation.VERTICAL);
@@ -39,6 +41,7 @@ class Widget extends Gtk.Grid {
             Gio.Icon,
             GObject.TYPE_INT,
             Gtk.Adjustment,
+            GObject.TYPE_BOOLEAN,
         ]);
 
         let scrolled = new Gtk.ScrolledWindow({ shadow_type: Gtk.ShadowType.IN });
@@ -76,6 +79,16 @@ class Widget extends Gtk.Grid {
         workspaceColumn.add_attribute(workspaceRenderer, 'adjustment', Columns.ADJUSTMENT);
         workspaceColumn.add_attribute(workspaceRenderer, 'text', Columns.WORKSPACE);
         this._treeView.append_column(workspaceColumn);
+
+        let allWorkspaceColumn = new Gtk.TreeViewColumn({
+            title: _('All Workspaces'),
+            sort_column_id: Columns.ALLWORKSPACES,
+        });
+        let allWorkspaceRenderer = new Gtk.CellRendererToggle({activatable: true});
+        allWorkspaceRenderer.connect( 'toggled', this._allWorkspaceEdited.bind(this));
+        allWorkspaceColumn.pack_end(allWorkspaceRenderer, true);
+        allWorkspaceColumn.add_attribute(allWorkspaceRenderer, 'active', Columns.ALLWORKSPACES);
+        this._treeView.append_column(allWorkspaceColumn);
 
         scrolled.add(this._treeView);
 
@@ -160,10 +173,10 @@ class Widget extends Gtk.Grid {
                 index = 1;
 
             this._changedPermitted = false;
-            this._appendItem(appInfo.get_id(), index);
+            this._appendWorkspaceItem(appInfo.get_id(), index);
             this._changedPermitted = true;
 
-            this._appendRow(appInfo, index);
+            this._appendRow(appInfo, index, false);
 
             dialog.destroy();
         });
@@ -192,8 +205,21 @@ class Widget extends Gtk.Grid {
         let appInfo = this._store.get_value(iter, Columns.APPINFO);
 
         this._changedPermitted = false;
-        this._changeItem(appInfo.get_id(), index);
+        this._changeWorkspaceItem(appInfo.get_id(), index);
         this._store.set_value(iter, Columns.WORKSPACE, index);
+        this._changedPermitted = true;
+    }
+
+    _allWorkspaceEdited(renderer, pathString, userData) {
+        let path = Gtk.TreePath.new_from_string(pathString);
+        let [model_, iter] = this._store.get_iter(path);
+        let appInfo = this._store.get_value(iter, Columns.APPINFO);
+
+        let oldToggle = this._store.get_value(iter, Columns.ALLWORKSPACES);
+
+        this._changedPermitted = false;
+        this._changeAllWorkspaceItem(appInfo.get_id(), !oldToggle)
+        this._store.set_value(iter, Columns.ALLWORKSPACES, ! oldToggle);
         this._changedPermitted = true;
     }
 
@@ -207,20 +233,20 @@ class Widget extends Gtk.Grid {
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let validItems = [];
         for (let i = 0; i < currentItems.length; i++) {
-            let [id, index] = currentItems[i].split(':');
+            let [id, index, allWorkspaces] = currentItems[i].split(':');
             let appInfo = Gio.DesktopAppInfo.new(id);
             if (!appInfo)
                 continue;
             validItems.push(currentItems[i]);
 
-            this._appendRow(appInfo, parseInt(index));
+            this._appendRow(appInfo, parseInt(index), allWorkspaces === 'true');
         }
 
         if (validItems.length !== currentItems.length) // some items were filtered out
             this._settings.set_strv(SETTINGS_KEY, validItems);
     }
 
-    _appendRow(appInfo, workspace) {
+    _appendRow(appInfo, workspace, allWorkspaces) {
         let iter = this._store.append();
         let icon = appInfo.get_icon();
         let displayName = appInfo.get_display_name();
@@ -230,10 +256,10 @@ class Widget extends Gtk.Grid {
             step_increment: 1,
             value: workspace,
         });
-        let { APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT } = Columns;
+        let { APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES } = Columns;
         this._store.set(iter,
-            [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT],
-            [appInfo, icon, displayName, workspace, adj]);
+            [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES],
+            [appInfo, icon, displayName, workspace, adj, allWorkspaces]);
     }
 
     _checkId(id) {
@@ -241,9 +267,9 @@ class Widget extends Gtk.Grid {
         return !items.some(i => i.startsWith(`${id}:`));
     }
 
-    _appendItem(id, workspace) {
+    _appendWorkspaceItem(id, workspace) {
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
-        currentItems.push(`${id}:${workspace}`);
+        currentItems.push(`${id}:${workspace}:false`);
         this._settings.set_strv(SETTINGS_KEY, currentItems);
     }
 
@@ -257,16 +283,32 @@ class Widget extends Gtk.Grid {
         this._settings.set_strv(SETTINGS_KEY, currentItems);
     }
 
-    _changeItem(id, workspace) {
+    _changeWorkspaceItem(id, workspace) {
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
         if (index < 0)
-            currentItems.push(`${id}:${workspace}`);
-        else
-            currentItems[index] = `${id}:${workspace}`;
+            currentItems.push(`${id}:${workspace}:false`);
+        else {
+        	let allWorkspaces = currentItems[index].split(":")[2];
+            currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
+        }
         this._settings.set_strv(SETTINGS_KEY, currentItems);
     }
+
+    _changeAllWorkspaceItem(id, allWorkspaces) {
+        let currentItems = this._settings.get_strv(SETTINGS_KEY);
+        let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
+
+        if (index < 0)
+            currentItems.push(`${id}:1:${allWorkspaces}`);
+        else {
+        	let workspace = currentItems[index].split(":")[1];
+            currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
+        }
+        this._settings.set_strv(SETTINGS_KEY, currentItems);
+    }
+
 });
 
 

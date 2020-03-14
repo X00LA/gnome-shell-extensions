@@ -26,8 +26,8 @@ class WindowMover {
         this._appConfigs.clear();
 
         this._settings.get_strv('application-list').forEach(v => {
-            let [appId, num] = v.split(':');
-            this._appConfigs.set(appId, parseInt(num) - 1);
+            let [appId, num, allWorkspaces] = v.split(':');
+            this._appConfigs.set(appId, [parseInt(num) - 1, allWorkspaces === 'true']);
         });
 
         this._updateAppData();
@@ -98,9 +98,13 @@ class WindowMover {
             w => !windows.includes(w) && w.get_compositor_private() !== null
         ));
 
-        let workspaceNum = this._appConfigs.get(app.id);
+        let [workspaceNum, allWorkspaces] = this._appConfigs.get(app.id);
         windows.filter(w => !data.windows.includes(w)).forEach(window => {
-            this._moveWindow(window, workspaceNum);
+        	if(allWorkspaces){
+        		window.stick();
+        	} else {
+        		this._moveWindow(window, workspaceNum);
+        	}
         });
         data.windows = windows;
     }
