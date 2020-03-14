@@ -287,11 +287,9 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0)
-        {
+        if (index < 0) {
             currentItems.push(`${id}:${workspace}:false`);
-        }
-        else {
+        } else {
             let allWorkspaces = currentItems[index].split(':')[2];
             currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
         }
@@ -302,11 +300,9 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0)
-        {
+        if (index < 0) {
             currentItems.push(`${id}:1:${allWorkspaces}`);
-        }
-        else {
+        } else {
             let workspace = currentItems[index].split(':')[1];
             currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
         }
