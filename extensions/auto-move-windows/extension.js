@@ -15,7 +15,7 @@ class WindowMover {
         this._appData = new Map();
 
         this._appsChangedId =
-          this._appSystem.connect('installed-changed',
+            this._appSystem.connect('installed-changed',
             this._updateAppData.bind(this));
 
         this._settings.connect('changed', this._updateAppConfigs.bind(this));
@@ -36,7 +36,7 @@ class WindowMover {
     _updateAppData() {
         let ids = [...this._appConfigs.keys()];
         let removedApps = [...this._appData.keys()].filter(
-          a => !ids.includes(a.id)
+            a => !ids.includes(a.id)
         );
         removedApps.forEach(app => {
             app.disconnect(this._appData.get(app).windowsChangedId);
@@ -44,12 +44,12 @@ class WindowMover {
         });
 
         let addedApps = ids.map(id => this._appSystem.lookup_app(id)).filter(
-          app => app && !this._appData.has(app)
+            app => app && !this._appData.has(app)
         );
         addedApps.forEach(app => {
             let data = {
                 windowsChangedId: app.connect('windows-changed',
-                  this._appWindowsChanged.bind(this)),
+                    this._appWindowsChanged.bind(this)),
                 moveWindowsId: 0,
                 windows: app.get_windows(),
             };
@@ -95,7 +95,7 @@ class WindowMover {
         // or something; assume it'll be added back immediately, so keep it
         // to avoid moving it again
         windows.push(...data.windows.filter(
-          w => !windows.includes(w) && w.get_compositor_private() !== null
+            w => !windows.includes(w) && w.get_compositor_private() !== null
         ));
 
         let [workspaceNum, allWorkspaces] = this._appConfigs.get(app.id);

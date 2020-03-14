@@ -225,7 +225,7 @@ const Widget = GObject.registerClass({
 
     _refresh() {
         if (!this._changedPermitted)
-          // Ignore this notification, model is being modified outside
+            // Ignore this notification, model is being modified outside
             return;
 
         this._store.clear();
@@ -258,8 +258,8 @@ const Widget = GObject.registerClass({
         });
         let { APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES } = Columns;
         this._store.set(iter,
-          [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES],
-          [appInfo, icon, displayName, workspace, adj, allWorkspaces]);
+            [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES],
+            [appInfo, icon, displayName, workspace, adj, allWorkspaces]);
     }
 
     _checkId(id) {
@@ -287,7 +287,8 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0) {
+        if (index < 0)
+        {
             currentItems.push(`${id}:${workspace}:false`);
         }
         else {
@@ -301,7 +302,8 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0) {
+        if (index < 0)
+        {
             currentItems.push(`${id}:1:${allWorkspaces}`);
         }
         else {
