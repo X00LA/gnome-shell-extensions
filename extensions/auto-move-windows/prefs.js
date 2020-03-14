@@ -84,8 +84,8 @@ const Widget = GObject.registerClass({
             title: _('All Workspaces'),
             sort_column_id: Columns.ALLWORKSPACES,
         });
-        let allWorkspaceRenderer = new Gtk.CellRendererToggle({activatable: true});
-        allWorkspaceRenderer.connect( 'toggled', this._allWorkspaceEdited.bind(this));
+        let allWorkspaceRenderer = new Gtk.CellRendererToggle({ activatable: true });
+        allWorkspaceRenderer.connect('toggled', this._allWorkspaceEdited.bind(this));
         allWorkspaceColumn.pack_end(allWorkspaceRenderer, true);
         allWorkspaceColumn.add_attribute(allWorkspaceRenderer, 'active', Columns.ALLWORKSPACES);
         this._treeView.append_column(allWorkspaceColumn);
@@ -210,7 +210,7 @@ const Widget = GObject.registerClass({
         this._changedPermitted = true;
     }
 
-    _allWorkspaceEdited(renderer, pathString, userData) {
+    _allWorkspaceEdited(renderer, pathString, unused) {
         let path = Gtk.TreePath.new_from_string(pathString);
         let [model_, iter] = this._store.get_iter(path);
         let appInfo = this._store.get_value(iter, Columns.APPINFO);
@@ -218,14 +218,14 @@ const Widget = GObject.registerClass({
         let oldToggle = this._store.get_value(iter, Columns.ALLWORKSPACES);
 
         this._changedPermitted = false;
-        this._changeAllWorkspaceItem(appInfo.get_id(), !oldToggle)
-        this._store.set_value(iter, Columns.ALLWORKSPACES, ! oldToggle);
+        this._changeAllWorkspaceItem(appInfo.get_id(), !oldToggle);
+        this._store.set_value(iter, Columns.ALLWORKSPACES, !oldToggle);
         this._changedPermitted = true;
     }
 
     _refresh() {
         if (!this._changedPermitted)
-            // Ignore this notification, model is being modified outside
+          // Ignore this notification, model is being modified outside
             return;
 
         this._store.clear();
@@ -258,8 +258,8 @@ const Widget = GObject.registerClass({
         });
         let { APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES } = Columns;
         this._store.set(iter,
-            [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES],
-            [appInfo, icon, displayName, workspace, adj, allWorkspaces]);
+          [APPINFO, ICON, DISPLAY_NAME, WORKSPACE, ADJUSTMENT, ALLWORKSPACES],
+          [appInfo, icon, displayName, workspace, adj, allWorkspaces]);
     }
 
     _checkId(id) {
@@ -287,10 +287,11 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0)
+        if (index < 0) {
             currentItems.push(`${id}:${workspace}:false`);
+        }
         else {
-        	let allWorkspaces = currentItems[index].split(":")[2];
+            let allWorkspaces = currentItems[index].split(':')[2];
             currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
         }
         this._settings.set_strv(SETTINGS_KEY, currentItems);
@@ -300,10 +301,11 @@ const Widget = GObject.registerClass({
         let currentItems = this._settings.get_strv(SETTINGS_KEY);
         let index = currentItems.map(el => el.split(':')[0]).indexOf(id);
 
-        if (index < 0)
+        if (index < 0) {
             currentItems.push(`${id}:1:${allWorkspaces}`);
+        }
         else {
-        	let workspace = currentItems[index].split(":")[1];
+            let workspace = currentItems[index].split(':')[1];
             currentItems[index] = `${id}:${workspace}:${allWorkspaces}`;
         }
         this._settings.set_strv(SETTINGS_KEY, currentItems);
