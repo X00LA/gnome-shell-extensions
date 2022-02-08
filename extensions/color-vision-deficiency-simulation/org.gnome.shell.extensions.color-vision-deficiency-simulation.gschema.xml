@@ -1,0 +1,28 @@
+<schemalist gettext-domain="gnome-shell-extensions">
+  <enum id="org.gnome.shell.extensions.color-vision-deficiency-simulation.Kind">
+    <value value="0" nick="none"/>
+    <value value="1" nick="contrast-loss"/>
+    <value value="2" nick="achromatopsia"/>
+    <value value="3" nick="protanopia"/>
+    <value value="4" nick="deuteranopia"/>
+    <value value="5" nick="tritanopia"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.color-vision-deficiency-simulation"
+          path="/org/gnome/shell/extensions/color-vision-deficiency-simulation/">
+    <key name="kind"
+         enum="org.gnome.shell.extensions.color-vision-deficiency-simulation.Kind">
+      <default>'none'</default>
+      <summary>Color Vision Deficiency Simulation</summary>
+      <description>
+        The kind of color vision deficiency to simulate.
+
+        • none;
+        • contrast loss;
+        • achromatopsia (no color);
+        • protanopia (no red);
+        • deuteranopia (no green);
+        • tritanopia (no blue)
+      </description>
+    </key>
+  </schema>
+</schemalist>

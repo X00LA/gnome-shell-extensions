@@ -39,7 +39,8 @@ default_extensions += [
   'drive-menu',
   'screenshot-window-sizer',
   'windowsNavigator',
-  'workspace-indicator'
+  'workspace-indicator',
+  'color-vision-deficiency-simulation',
 ]
 
 all_extensions = default_extensions

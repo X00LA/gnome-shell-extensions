@@ -19,3 +19,4 @@ extensions/window-list/workspaceIndicator.js
 extensions/windowsNavigator/extension.js
 extensions/workspace-indicator/extension.js
 extensions/workspace-indicator/prefs.js
+extensions/window-list/org.gnome.shell.extensions.color-vision-deficiency-simulation.gschema.xml
