@@ -6,5 +6,6 @@
  "name": "Removable Drive Menu",
  "description": "A status menu for accessing and unmounting removable devices.",
  "shell-version": [ "@shell_current@" ],
- "url": "@url@"
+ "url": "@url@",
+ "session-modes":  [ "unlock-dialog", "user" ]
 }
