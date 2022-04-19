@@ -222,6 +222,11 @@ class WorkspaceRow extends Adw.PreferencesRow {
         });
     }
 
+    vfunc_unroot() {
+        this.get_prev_sibling()?.grab_focus();
+        super.vfunc_unroot();
+    }
+
     edit() {
         this._entry.text = this.name;
         this._entry.grab_focus();
