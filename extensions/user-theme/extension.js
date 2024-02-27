@@ -14,19 +14,15 @@ const SETTINGS_KEY = 'name';
 
 export default class ThemeManager extends Extension {
     enable() {
-        this._settings = this.getSettings();
-        
-        this._changeTheme();
-        
+        this._settings = this.getSettings();        
+        this._changeTheme();        
         this._settings.connect(`changed::${SETTINGS_KEY}`, this._changeTheme.bind(this));
         this.a11ysig = St.Settings.get().connect('notify::high-contrast', () => {
-        this._changeTheme();
+            this._changeTheme();
          });
         this.isig = St.Settings.get().connect('notify::color-scheme', () => {
-        this._changeTheme();
-        });
-        
-        
+            this._changeTheme();
+        });        
     }
 
     disable() {
@@ -36,7 +32,6 @@ export default class ThemeManager extends Extension {
         this.a11ysig = null;
         St.Settings.get().disconnect(this.isig);
         this.isig = null;
-
         Main.setThemeStylesheet(null);
         Main.loadTheme();
     }
