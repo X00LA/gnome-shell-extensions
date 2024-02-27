@@ -1,138 +1,99 @@
-// SPDX-FileCopyrightText: 2020 Florian Müllner <fmuellner@gnome.org>
-//
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 // -*- mode: js2; indent-tabs-mode: nil; js2-basic-offset: 4 -*-
+// Load shell theme from ~/.local/share/themes/name/gnome-shell
 
-// we use async/await here to not block the mainloop, not to parallelize
-/* eslint-disable no-await-in-loop */
-
-import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
-import Gtk from 'gi://Gtk';
+import St from 'gi://St';
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {getThemeDirs, getModeThemeDirs} from './util.js';
 
-Gio._promisify(Gio.File.prototype, 'enumerate_children_async');
-Gio._promisify(Gio.File.prototype, 'query_info_async');
-Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
+const SETTINGS_KEY = 'name';
 
-class UserThemePrefsWidget extends Adw.PreferencesGroup {
-    static {
-        GObject.registerClass(this);
-    }
-
-    constructor(settings) {
-        super({title: 'Themes'});
-
-        this._actionGroup = new Gio.SimpleActionGroup();
-        this.insert_action_group('theme', this._actionGroup);
-
-        this._settings = settings;
-        this._actionGroup.add_action(
-            this._settings.create_action('name'));
-
-        this.connect('destroy', () => (this._settings = null));
-
-        this._rows = new Map();
-        this._addTheme(''); // default
-
-        this._collectThemes();
-    }
-
-    async _collectThemes() {
-        for (const dirName of getThemeDirs()) {
-            const dir = Gio.File.new_for_path(dirName);
-            for (const name of await this._enumerateDir(dir)) {
-                if (this._rows.has(name))
-                    continue;
-
-                const file = dir.resolve_relative_path(
-                    `${name}/gnome-shell/gnome-shell.css`);
-                try {
-                    await file.query_info_async(
-                        Gio.FILE_ATTRIBUTE_STANDARD_NAME,
-                        Gio.FileQueryInfoFlags.NONE,
-                        GLib.PRIORITY_DEFAULT, null);
-                    this._addTheme(name);
-                } catch (e) {
-                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                        logError(e);
-                }
-            }
-        }
-
-        for (const dirName of getModeThemeDirs()) {
-            const dir = Gio.File.new_for_path(dirName);
-            for (const filename of await this._enumerateDir(dir)) {
-                if (!filename.endsWith('.css'))
-                    continue;
-
-                const name = filename.slice(0, -4);
-                if (!this._rows.has(name))
-                    this._addTheme(name);
-            }
-        }
-    }
-
-    _addTheme(name) {
-        const row = new ThemeRow(name);
-        this._rows.set(name, row);
-
-        this.add(row);
-    }
-
-    async _enumerateDir(dir) {
-        const fileInfos = [];
-        let fileEnum;
-
-        try {
-            fileEnum = await dir.enumerate_children_async(
-                Gio.FILE_ATTRIBUTE_STANDARD_NAME,
-                Gio.FileQueryInfoFlags.NONE,
-                GLib.PRIORITY_DEFAULT, null);
-        } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                logError(e);
-            return [];
-        }
-
-        let infos;
-        do {
-            infos = await fileEnum.next_files_async(100,
-                GLib.PRIORITY_DEFAULT, null);
-            fileInfos.push(...infos);
-        } while (infos.length > 0);
-
-        return fileInfos.map(info => info.get_name());
-    }
-}
-
-class ThemeRow extends Adw.ActionRow {
-    static {
-        GObject.registerClass(this);
-    }
-
-    constructor(name) {
-        const check = new Gtk.CheckButton({
-            action_name: 'theme.name',
-            action_target: new GLib.Variant('s', name),
+export default class ThemeManager extends Extension {
+    enable() {
+        this._settings = this.getSettings();
+        
+        this._changeTheme();
+        
+        this._settings.connect(`changed::${SETTINGS_KEY}`, this._changeTheme.bind(this));
+        this.a11ysig = St.Settings.get().connect('notify::high-contrast', () => {
+        this._changeTheme();
+         });
+        this.isig = St.Settings.get().connect('notify::color-scheme', () => {
+        this._changeTheme();
         });
-
-        super({
-            title: name || 'Default',
-            activatable_widget: check,
-        });
-        this.add_prefix(check);
+        
+        
     }
-}
 
-export default class UserThemePrefs extends ExtensionPreferences {
-    getPreferencesWidget() {
-        return new UserThemePrefsWidget(this.getSettings());
+    disable() {
+        this._settings?.disconnectObject();
+        this._settings = null;
+        St.Settings.get().disconnect(this.a11ysig);
+        this.a11ysig = null;
+        St.Settings.get().disconnect(this.isig);
+        this.isig = null;
+
+        Main.setThemeStylesheet(null);
+        Main.loadTheme();
+    }
+
+    _changeTheme() {
+        let stylesheet = null;
+        let themeName = this._settings.get_string(SETTINGS_KEY);
+
+        if (themeName) {
+        if(St.Settings.get().high_contrast) {
+            var stylesheetPaths = getThemeDirs()
+                .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-high-contrast.css`);
+        }
+        else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
+            var stylesheetPaths = getThemeDirs()
+                .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
+        }
+        else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
+            var stylesheetPaths = getThemeDirs()
+                .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
+        }        
+        else {
+            var stylesheetPaths = getThemeDirs()
+                .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-dark.css`);
+        }            
+
+       if(St.Settings.get().high_contrast) { 
+            stylesheetPaths.push(...getModeThemeDirs()
+                .map(dir => `${dir}/${themeName}-high-contrast.css`));
+        }
+        else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
+            stylesheetPaths.push(...getModeThemeDirs()
+                .map(dir => `${dir}/${themeName}-light.css`));
+        }
+        else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
+            stylesheetPaths.push(...getModeThemeDirs()
+                .map(dir => `${dir}/${themeName}-light.css`));
+        }
+        else {
+            stylesheetPaths.push(...getModeThemeDirs()
+                .map(dir => `${dir}/${themeName}-dark.css`));
+        }
+
+
+
+
+            stylesheet = stylesheetPaths.find(path => {
+                let file = Gio.file_new_for_path(path);
+                return file.query_exists(null);
+            });
+        }
+
+        if (stylesheet)
+            log(`loading user theme: ${stylesheet}`);
+        else
+            log('loading default theme (Adwaita)');
+        Main.setThemeStylesheet(stylesheet);
+        Main.loadTheme();
     }
 }
