@@ -69,7 +69,6 @@ class UserThemePrefsWidget extends Adw.PreferencesGroup {
                     continue;
 
                 var name = filename.slice(0, -9);
-                
                 if (!this._rows.has(name))
                     this._addTheme(name);
             }
