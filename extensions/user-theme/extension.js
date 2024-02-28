@@ -41,44 +41,44 @@ export default class ThemeManager extends Extension {
         let themeName = this._settings.get_string(SETTINGS_KEY);
 
         if (themeName) {
-        if(St.Settings.get().high_contrast) {
-            this.stylesheetPaths = getThemeDirs()
+            if (St.Settings.get().high_contrast) {
+                this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-high-contrast.css`);
-        }
-        else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
-            this.stylesheetPaths = getThemeDirs()
+            }
+            else if (!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
+                this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
-        }
-        else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
-            this.stylesheetPaths = getThemeDirs()
+            }
+            else if (!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
+                this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
-        }        
-        else {
-            this.stylesheetPaths = getThemeDirs()
+            }        
+            else {
+                this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-dark.css`);
-        }            
+            }            
 
-       if(St.Settings.get().high_contrast) { 
-            this.stylesheetPaths.push(...getModeThemeDirs()
+            if (St.Settings.get().high_contrast) { 
+                this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-high-contrast.css`));
-        }
-        else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
-            this.stylesheetPaths.push(...getModeThemeDirs()
+            }
+            else if (!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
+                this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-light.css`));
-        }
-        else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
-            this.stylesheetPaths.push(...getModeThemeDirs()
+            }
+            else if (!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
+                this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-light.css`));
-        }
-        else {
-            this.stylesheetPaths.push(...getModeThemeDirs()
+            }
+            else {
+                this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-dark.css`));
-        }
+            }
 
 
 
 
-            stylesheet = stylesheetPaths.find(path => {
+            stylesheet = this.stylesheetPaths.find(path => {
                 let file = Gio.file_new_for_path(path);
                 return file.query_exists(null);
             });
