@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: gnome-shell-extensions
+Upstream-Contact: Florian Müllner <fmuellner@gnome.org>
+Source: https://gitlab.gnome.org/GNOME/gnome-shell-extensions
+
+Files: extensions/user-theme/extension.js extensions/user-theme/prefs.js
+Copyright: Yoshiki Takahashi <m32rncsz@gmail.com>
+License: GPL-2.0-or-later
