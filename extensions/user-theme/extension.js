@@ -42,36 +42,36 @@ export default class ThemeManager extends Extension {
 
         if (themeName) {
         if(St.Settings.get().high_contrast) {
-            var stylesheetPaths = getThemeDirs()
+            this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-high-contrast.css`);
         }
         else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
-            var stylesheetPaths = getThemeDirs()
+            this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
         }
         else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
-            var stylesheetPaths = getThemeDirs()
+            this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-light.css`);
         }        
         else {
-            var stylesheetPaths = getThemeDirs()
+            this.stylesheetPaths = getThemeDirs()
                 .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell-dark.css`);
         }            
 
        if(St.Settings.get().high_contrast) { 
-            stylesheetPaths.push(...getModeThemeDirs()
+            this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-high-contrast.css`));
         }
         else if(!St.Settings.get().high_contrast && St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT) {
-            stylesheetPaths.push(...getModeThemeDirs()
+            this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-light.css`));
         }
         else if(!St.Settings.get().high_contrast && Main.sessionMode.colorScheme === 'prefer-light' && St.Settings.get().color_scheme === St.SystemColorScheme.DEFAULT) {
-            stylesheetPaths.push(...getModeThemeDirs()
+            this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-light.css`));
         }
         else {
-            stylesheetPaths.push(...getModeThemeDirs()
+            this.stylesheetPaths.push(...getModeThemeDirs()
                 .map(dir => `${dir}/${themeName}-dark.css`));
         }
 
