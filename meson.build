@@ -44,7 +44,8 @@ default_extensions += [
   'screenshot-window-sizer',
   'system-monitor',
   'windowsNavigator',
-  'workspace-indicator'
+  'workspace-indicator',
+  'color-vision-deficiency-simulation',
 ]
 
 all_extensions = default_extensions

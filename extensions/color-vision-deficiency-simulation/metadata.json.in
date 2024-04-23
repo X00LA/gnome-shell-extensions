@@ -1,0 +1,10 @@
+{
+"extension-id": "@extension_id@",
+"uuid": "@uuid@",
+"settings-schema": "@gschemaname@",
+"gettext-domain": "@gettext_domain@",
+"name": "Color Vision Deficiency Simulation",
+"description": "Simulates how people with different (extreme) color vision deficiencies see your desktop",
+"shell-version": [ "@shell_current@" ],
+"url": "@url@"
+}
