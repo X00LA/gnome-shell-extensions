@@ -291,6 +291,11 @@ class RuleRow extends Adw.ActionRow {
         });
         this.add_suffix(button);
     }
+
+    vfunc_unroot() {
+        this.get_prev_sibling()?.grab_focus();
+        super.vfunc_unroot();
+    }
 }
 
 class NewRuleRow extends Gtk.ListBoxRow {
