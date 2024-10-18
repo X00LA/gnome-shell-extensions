@@ -66,7 +66,7 @@ GSettings key.
 
  * user-theme
 
-     Loads a shell theme from ~/.themes/<name>/gnome-shell.
+     Loads a shell theme from ~/.themes/\<name\>/gnome-shell.
 
  * window-list
 
