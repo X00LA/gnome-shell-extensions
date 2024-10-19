@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020 Florian Müllner <fmuellner@gnome.org>
+// SPDX-FileCopyrightText: 2024 Yoshiki Takahashi <m32rncsz@gmail.com>
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -52,7 +53,7 @@ class UserThemePrefsWidget extends Adw.PreferencesGroup {
                     continue;
 
                 const file = dir.resolve_relative_path(
-                    `${name}/gnome-shell/gnome-shell.css`);
+                    `${name}/gnome-shell/gnome-shell-dark.css`);
                 try {
                     await file.query_info_async(
                         Gio.FILE_ATTRIBUTE_STANDARD_NAME,
@@ -66,13 +67,13 @@ class UserThemePrefsWidget extends Adw.PreferencesGroup {
             }
         }
 
-        for (const dirName of getModeThemeDirs()) {
-            const dir = Gio.File.new_for_path(dirName);
-            for (const filename of await this._enumerateDir(dir)) {
-                if (!filename.endsWith('.css'))
+        for (var dirName of getModeThemeDirs()) {
+            var dir = Gio.File.new_for_path(dirName);
+            for (var filename of await this._enumerateDir(dir)) {
+                if (!filename.endsWith('-dark.css'))
                     continue;
 
-                const name = filename.slice(0, -4);
+                var name = filename.slice(0, -9);
                 if (!this._rows.has(name))
                     this._addTheme(name);
             }
