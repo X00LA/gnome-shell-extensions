@@ -2,10 +2,11 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-project('gnome-shell-extensions',
+project(
+  'gnome-shell-extensions',
   version: '47.1',
   meson_version: '>= 1.1.0',
-  license: 'GPL2+'
+  license: 'GPL-2.0-or-later',
 )
 
 gettext_domain = meson.project_name()
@@ -34,7 +35,7 @@ classic_extensions = [
   'apps-menu',
   'places-menu',
   'launch-new-instance',
-  'window-list'
+  'window-list',
 ]
 
 default_extensions = classic_extensions
@@ -45,15 +46,11 @@ default_extensions += [
   'status-icons',
   'system-monitor',
   'windowsNavigator',
-  'workspace-indicator'
+  'workspace-indicator',
 ]
 
 all_extensions = default_extensions
-all_extensions += [
-  'auto-move-windows',
-  'native-window-placement',
-  'user-theme'
-]
+all_extensions += ['auto-move-windows', 'native-window-placement', 'user-theme']
 
 enabled_extensions = get_option('enable_extensions')
 
@@ -72,11 +69,10 @@ endif
 classic_mode_enabled = get_option('classic_mode')
 
 if classic_mode_enabled
-  # Sanity check: Make sure all classic extensions are enabled
+# Sanity check: Make sure all classic extensions are enabled
   foreach e : classic_extensions
     if not enabled_extensions.contains(e)
-      error('Classic mode is enabled, ' +
-            'but the required extension @0@ is not.'.format(e))
+      error(f'Classic mode is enabled, but the required extension @e@ is not')
     endif
   endforeach
 endif
@@ -84,7 +80,7 @@ endif
 # Sanity check: Make sure enabled extensions are valid
 foreach e : enabled_extensions
   if not all_extensions.contains(e)
-    error('Invalid extension @0@.'.format(e))
+    error(f'Invalid extension @e@.')
   endif
 endforeach
 
@@ -92,24 +88,20 @@ if classic_mode_enabled
   subdir('data')
   meson.add_install_script(
     'meson/session-post-install.py',
-    join_paths(get_option('prefix'), datadir)
+    join_paths(get_option('prefix'), datadir),
   )
 endif
 
 subdir('extensions')
 subdir('po')
 
-gnome.post_install(
-  glib_compile_schemas: true,
-)
+gnome.post_install(glib_compile_schemas: true)
 
-meson.add_dist_script('meson/check-version.py',
-  meson.project_version(),
-  'NEWS')
+meson.add_dist_script('meson/check-version.py', meson.project_version(), 'NEWS')
 
 summary_options = {
- 'extensions': enabled_extensions,
- 'classic_mode': get_option('classic_mode'),
+  'extensions': enabled_extensions,
+  'classic_mode': get_option('classic_mode'),
 }
 
 summary_dirs = {
