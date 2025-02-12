@@ -12,9 +12,9 @@
 }
 
 .bottom-panel {
-  background-color: #000000;
-  border-top-width: 0px;
-  height: 2.45em;
+  border-top-width: 1px;
+  border-bottom-width: 0px;
+  height: 2.5em;
 }
 
 .window-button,
