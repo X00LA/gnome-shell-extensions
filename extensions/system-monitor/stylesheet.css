@@ -5,13 +5,13 @@
  */
 
 .system-monitor-stat-section {
-  padding: 0 6px;
+  padding: 0 5px;
 }
 
 .system-monitor-stat-section-icon {icon-size: 1.08em;}
 .system-monitor-stat-section-label {
   min-width: 3.0em;
-  font-size: 0.9em;
+  font-size: 1.0em;
  }
 .system-monitor-placeholder {-st-icon-style: symbolic;}
 
