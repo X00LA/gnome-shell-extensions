@@ -13,6 +13,11 @@
   min-width: 3.0em;
   font-size: 0.9em;
  }
+
+.system-monitor-netstat-section .system-monitor-stat-section-label {
+  min-width: 5.0em;
+}
+
 .system-monitor-placeholder {-st-icon-style: symbolic;}
 
 .panel-button .high-usage {color: #ff7800;}
