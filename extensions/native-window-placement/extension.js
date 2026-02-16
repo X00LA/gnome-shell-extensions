@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2011 Stefano Facchini <stefano.facchini@gmail.com>
 // SPDX-FileCopyrightText: 2011 Wepmaschda <wepmaschda@gmx.de>
 // SPDX-FileCopyrightText: 2015 Florian Müllner <fmuellner@gnome.org>
+// SPDX-FileCopyrightText: 2024 Marko Bakšić <markonius@pm.me>
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -13,62 +14,46 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {WindowPreview} from 'resource:///org/gnome/shell/ui/windowPreview.js';
 import * as Workspace from 'resource:///org/gnome/shell/ui/workspace.js';
 
-// testing settings for natural window placement strategy:
-const WINDOW_PLACEMENT_NATURAL_ACCURACY = 20;                       // accuracy of window translate moves  (KDE-default: 20)
-const WINDOW_PLACEMENT_NATURAL_GAPS = 5;                            // half of the minimum gap between windows
-const WINDOW_PLACEMENT_NATURAL_MAX_TRANSLATIONS = 5000;             // safety limit for preventing endless loop if something is wrong in the algorithm
+const WINDOW_PLACEMENT_NATURAL_GAPS = 50; // Target gap between windows. In practice, gap will be smaller.
+const WINDOW_PLACEMENT_NATURAL_PRECISION = 0.2; // Lower number is more precise. If too high, windows will swap places randomly.
+const WINDOW_PLACEMENT_NATURAL_ASPECT_RATIO_POWER = 2; // How hard to try to arrange windows with respect to the screen's aspect ratio.
+const WINDOW_PLACEMENT_NATURAL_MAX_ITERATIONS = 500; // Safety limit for preventing an endless loop.
 
 class Rect {
     constructor(x, y, width, height) {
         [this.x, this.y, this.width, this.height] = [x, y, width, height];
     }
 
-    // used in _calculateWindowTransformationsNatural to replace Meta.Rectangle that is too slow.
-    copy() {
-        return new Rect(this.x, this.y, this.width, this.height);
-    }
+    // Compute in which direction and how far this rect should be moved to completely dodge another rect.
+    // `aspectRatio` > 1 favors horizontal dodging, while `aspectRatio` < 1 favors vertical dodging.
+    getDodgeTarget(other, aspectRatio) {
+        const x2 = this.x + this.width;
+        const otherX2 = other.x + other.width;
+        const leftDodge = x2 - other.x + WINDOW_PLACEMENT_NATURAL_GAPS;
+        const rightDodge = otherX2 - this.x + WINDOW_PLACEMENT_NATURAL_GAPS;
+        let horizontalDodge;
+        if (leftDodge > WINDOW_PLACEMENT_NATURAL_GAPS / 2 && rightDodge > WINDOW_PLACEMENT_NATURAL_GAPS / 2)
+            horizontalDodge = leftDodge < rightDodge ? -leftDodge : rightDodge;
 
-    union(rect2) {
-        const dest = this.copy();
-        if (rect2.x < dest.x) {
-            dest.width += dest.x - rect2.x;
-            dest.x = rect2.x;
-        }
-        if (rect2.y < dest.y) {
-            dest.height += dest.y - rect2.y;
-            dest.y = rect2.y;
-        }
-        if (rect2.x + rect2.width > dest.x + dest.width)
-            dest.width = rect2.x + rect2.width - dest.x;
-        if (rect2.y + rect2.height > dest.y + dest.height)
-            dest.height = rect2.y + rect2.height - dest.y;
+        const y2 = this.y + this.height;
+        const otherY2 = other.y + other.height;
+        const upDodge = y2 - other.y + WINDOW_PLACEMENT_NATURAL_GAPS;
+        const downDodge = otherY2 - this.y + WINDOW_PLACEMENT_NATURAL_GAPS;
+        let verticalDodge;
+        if (upDodge > WINDOW_PLACEMENT_NATURAL_GAPS / 2 && downDodge > WINDOW_PLACEMENT_NATURAL_GAPS / 2)
+            verticalDodge = upDodge < downDodge ? -upDodge : downDodge;
 
-        return dest;
-    }
+        if (!horizontalDodge || !verticalDodge)
+            return {};
 
-    adjusted(dx, dy, dx2, dy2) {
-        const dest = this.copy();
-        dest.x += dx;
-        dest.y += dy;
-        dest.width += -dx + dx2;
-        dest.height += -dy + dy2;
-        return dest;
-    }
-
-    overlap(rect2) {
-        return !(this.x + this.width    <= rect2.x ||
-                 rect2.x + rect2.width  <= this.x ||
-                 this.y + this.height   <= rect2.y ||
-                 rect2.y + rect2.height <= this.y);
+        return Math.abs(horizontalDodge / aspectRatio) < Math.abs(verticalDodge) ? {x: horizontalDodge} : {y: verticalDodge};
     }
 
     center() {
-        return [this.x + this.width / 2, this.y + this.height / 2];
-    }
-
-    translate(dx, dy) {
-        this.x += dx;
-        this.y += dy;
+        return {
+            x: this.x + this.width / 2,
+            y: this.y + this.height / 2,
+        };
     }
 }
 
@@ -86,158 +71,92 @@ class NaturalLayoutStrategy extends Workspace.LayoutStrategy {
 
     /*
      * Returns clones with matching target coordinates and scales to arrange windows in a natural way that no overlap exists and relative window size is preserved.
-     * This function is almost a 1:1 copy of the function
-     * PresentWindowsEffect::calculateWindowTransformationsNatural() from KDE, see:
-     * https://projects.kde.org/projects/kde/kdebase/kde-workspace/repository/revisions/master/entry/kwin/effects/presentwindows/presentwindows.cpp
      */
     computeWindowSlots(layout, area) {
-        // As we are using pseudo-random movement (See "slot") we need to make sure the list
-        // is always sorted the same way no matter which window is currently active.
+        // `area` changes from frame to frame.
+        // This makes its aspect ratio inconsistent, which makes the positioning algorithm unstable.
+        // Here we rely on the monitor's dimensions, and only later scale to fit the `area`.
+        const areaRect = new Rect(0, 0, this._monitor.width, this._monitor.height);
+        const aspectRatio = areaRect.width / areaRect.height;
 
-        const areaRect = new Rect(area.x, area.y, area.width, area.height);
-        let bounds = areaRect.copy();
         const clones = layout.windows;
-
-        let direction = 0;
-        const directions = [];
         const rects = [];
         for (let i = 0; i < clones.length; i++) {
-            // save rectangles into 4-dimensional arrays representing two corners of the rectangular: [left_x, top_y, right_x, bottom_y]
-            const rect = clones[i].boundingBox;
+            let rect = clones[i].boundingBox;
             rects[i] = new Rect(rect.x, rect.y, rect.width, rect.height);
-            bounds = bounds.union(rects[i]);
-
-            // This is used when the window is on the edge of the screen to try to use as much screen real estate as possible.
-            directions[i] = direction;
-            direction++;
-            if (direction === 4)
-                direction = 0;
         }
 
-        let loopCounter = 0;
-        let overlap;
-        do {
-            overlap = false;
+        let boundingRect; // Bounding rect of all windows.
+        let anyOverlap = true;
+        for (let safety = 0; anyOverlap && safety < WINDOW_PLACEMENT_NATURAL_MAX_ITERATIONS; safety++) {
+            anyOverlap = false;
+
+            boundingRect = this.getBoundingRect(rects);
+
+            const boundingAspectRatio = boundingRect.width / boundingRect.height;
+            // Forces arrangement to respect display aspect ratio.
+            const aspectRatioForce = Math.pow(aspectRatio / boundingAspectRatio, WINDOW_PLACEMENT_NATURAL_ASPECT_RATIO_POWER);
+
+            // For each window...
             for (let i = 0; i < rects.length; i++) {
+                const targetRect = rects[i];
+
+                // ...check for overlap with every other window.
                 for (let j = 0; j < rects.length; j++) {
-                    const adjustments = [-1, -1, 1, 1]
-                        .map(v => (v *= WINDOW_PLACEMENT_NATURAL_GAPS));
-                    const iAdjusted = rects[i].adjusted(...adjustments);
-                    const jAdjusted = rects[j].adjusted(...adjustments);
-                    if (i !== j && iAdjusted.overlap(jAdjusted)) {
-                        loopCounter++;
-                        overlap = true;
+                    if (i === j)
+                        continue;
 
-                        // TODO: something like a Point2D would be nicer here:
+                    const testRect = rects[j];
 
-                        // Determine pushing direction
-                        let iCenter = rects[i].center();
-                        const jCenter = rects[j].center();
-                        const diff = [jCenter[0] - iCenter[0], jCenter[1] - iCenter[1]];
-
-                        // Prevent dividing by zero and non-movement
-                        if (diff[0] === 0 && diff[1] === 0)
-                            diff[0] = 1;
-                        // Try to keep screen/workspace aspect ratio
-                        if (bounds.height / bounds.width > areaRect.height / areaRect.width)
-                            diff[0] *= 2;
-                        else
-                            diff[1] *= 2;
-
-                        // Approximate a vector of between 10px and 20px in magnitude in the same direction
-                        let length = Math.sqrt(diff[0] * diff[0] + diff[1] * diff[1]);
-                        diff[0] = diff[0] * WINDOW_PLACEMENT_NATURAL_ACCURACY / length;
-                        diff[1] = diff[1] * WINDOW_PLACEMENT_NATURAL_ACCURACY / length;
-
-                        // Move both windows apart
-                        rects[i].translate(-diff[0], -diff[1]);
-                        rects[j].translate(diff[0], diff[1]);
-
-
-                        if (this._settings.get_boolean('use-more-screen')) {
-                            // Try to keep the bounding rect the same aspect as the screen so that more
-                            // screen real estate is utilised. We do this by splitting the screen into nine
-                            // equal sections, if the window center is in any of the corner sections pull the
-                            // window towards the outer corner. If it is in any of the other edge sections
-                            // alternate between each corner on that edge. We don't want to determine it
-                            // randomly as it will not produce consistant locations when using the filter.
-                            // Only move one window so we don't cause large amounts of unnecessary zooming
-                            // in some situations. We need to do this even when expanding later just in case
-                            // all windows are the same size.
-                            // (We are using an old bounding rect for this, hopefully it doesn't matter)
-                            let xSection = Math.round((rects[i].x - bounds.x) / (bounds.width / 3));
-                            let ySection = Math.round((rects[i].y - bounds.y) / (bounds.height / 3));
-
-                            iCenter = rects[i].center();
-                            diff[0] = 0;
-                            diff[1] = 0;
-                            if (xSection !== 1 || ySection !== 1) { // Remove this if you want the center to pull as well
-                                if (xSection === 1)
-                                    xSection = directions[i] / 2 ? 2 : 0;
-                                if (ySection === 1)
-                                    ySection = directions[i] % 2 ? 2 : 0;
-                            }
-                            if (xSection === 0 && ySection === 0) {
-                                diff[0] = bounds.x - iCenter[0];
-                                diff[1] = bounds.y - iCenter[1];
-                            }
-                            if (xSection === 2 && ySection === 0) {
-                                diff[0] = bounds.x + bounds.width - iCenter[0];
-                                diff[1] = bounds.y - iCenter[1];
-                            }
-                            if (xSection === 2 && ySection === 2) {
-                                diff[0] = bounds.x + bounds.width - iCenter[0];
-                                diff[1] = bounds.y + bounds.height - iCenter[1];
-                            }
-                            if (xSection === 0 && ySection === 2) {
-                                diff[0] = bounds.x - iCenter[0];
-                                diff[1] = bounds.y + bounds.height - iCenter[1];
-                            }
-                            if (diff[0] !== 0 || diff[1] !== 0) {
-                                length = Math.sqrt(diff[0] * diff[0] + diff[1] * diff[1]);
-                                diff[0] *= WINDOW_PLACEMENT_NATURAL_ACCURACY / length / 2;   // /2 to make it less influencing than the normal center-move above
-                                diff[1] *= WINDOW_PLACEMENT_NATURAL_ACCURACY / length / 2;
-                                rects[i].translate(diff[0], diff[1]);
-                            }
-                        }
-
-                        // Update bounding rect
-                        bounds = bounds.union(rects[i]);
-                        bounds = bounds.union(rects[j]);
+                    // Windows dodge each other according to defined "forces".
+                    const dodgeTarget = targetRect.getDodgeTarget(testRect, aspectRatioForce);
+                    if (dodgeTarget.x) {
+                        anyOverlap = true;
+                        targetRect.x += dodgeTarget.x * WINDOW_PLACEMENT_NATURAL_PRECISION;
+                        testRect.x -= dodgeTarget.x * WINDOW_PLACEMENT_NATURAL_PRECISION;
+                    } else if (dodgeTarget.y) {
+                        anyOverlap = true;
+                        targetRect.y += dodgeTarget.y * WINDOW_PLACEMENT_NATURAL_PRECISION;
+                        testRect.y -= dodgeTarget.y * WINDOW_PLACEMENT_NATURAL_PRECISION;
                     }
                 }
             }
-        } while (overlap && loopCounter < WINDOW_PLACEMENT_NATURAL_MAX_TRANSLATIONS);
-
-        // Work out scaling by getting the most top-left and most bottom-right window coords.
-        const scale = Math.min(
-            areaRect.width / bounds.width,
-            areaRect.height / bounds.height,
-            1.0);
-
-        // Make bounding rect fill the screen size for later steps
-        bounds.x -= (areaRect.width - bounds.width * scale) / 2;
-        bounds.y -= (areaRect.height - bounds.height * scale) / 2;
-        bounds.width = areaRect.width / scale;
-        bounds.height = areaRect.height / scale;
-
-        // Move all windows back onto the screen and set their scale
-        for (let i = 0; i < rects.length; i++)
-            rects[i].translate(-bounds.x, -bounds.y);
-
-
-        // rescale to workspace
-        const slots = [];
-        for (let i = 0; i < rects.length; i++) {
-            rects[i].x = rects[i].x * scale + areaRect.x;
-            rects[i].y = rects[i].y * scale + areaRect.y;
-            rects[i].width *= scale;
-            rects[i].height *= scale;
-
-            slots.push([rects[i].x, rects[i].y, rects[i].width, rects[i].height, clones[i]]);
         }
 
-        return slots;
+        // Scale to `area`.
+        const scale = Math.min(area.width / boundingRect.width, area.height / boundingRect.height);
+
+        // Center on screen
+        const diffX = area.width - boundingRect.width * scale;
+        const diffY = area.height - boundingRect.height * scale;
+
+        let results = [];
+        for (let i = 0; i < rects.length; i++) {
+            results.push([
+                (rects[i].x - boundingRect.x) * scale + diffX / 2,
+                (rects[i].y - boundingRect.y) * scale + diffY / 2,
+                rects[i].width * scale,
+                rects[i].height * scale,
+                clones[i],
+            ]);
+        }
+        return results;
+    }
+
+    getBoundingRect(rects) {
+        let minX = Number.MAX_SAFE_INTEGER;
+        let minY = Number.MAX_SAFE_INTEGER;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let rect of rects) {
+            minX = Math.min(minX, rect.x);
+            minY = Math.min(minY, rect.y);
+            maxX = Math.max(maxX, rect.x + rect.width);
+            maxY = Math.max(maxY, rect.y + rect.height);
+        }
+
+        return new Rect(minX, minY, maxX - minX, maxY - minY);
     }
 }
 
