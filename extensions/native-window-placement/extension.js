@@ -82,7 +82,7 @@ class NaturalLayoutStrategy extends Workspace.LayoutStrategy {
         const clones = layout.windows;
         const rects = [];
         for (let i = 0; i < clones.length; i++) {
-            let rect = clones[i].boundingBox;
+            const rect = clones[i].boundingBox;
             rects[i] = new Rect(rect.x, rect.y, rect.width, rect.height);
         }
 
@@ -130,7 +130,7 @@ class NaturalLayoutStrategy extends Workspace.LayoutStrategy {
         const diffX = area.width - boundingRect.width * scale;
         const diffY = area.height - boundingRect.height * scale;
 
-        let results = [];
+        const results = [];
         for (let i = 0; i < rects.length; i++) {
             results.push([
                 (rects[i].x - boundingRect.x) * scale + diffX / 2,
@@ -149,7 +149,7 @@ class NaturalLayoutStrategy extends Workspace.LayoutStrategy {
         let maxX = -1;
         let maxY = -1;
 
-        for (let rect of rects) {
+        for (const rect of rects) {
             minX = Math.min(minX, rect.x);
             minY = Math.min(minY, rect.y);
             maxX = Math.max(maxX, rect.x + rect.width);
