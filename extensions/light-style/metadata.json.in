@@ -6,5 +6,6 @@
 "name": "Light Style",
 "description": "Switch default to light style",
 "shell-version": [ "@shell_current@" ],
+"session-modes": [ "user", "unlock-dialog" ],
 "url": "@url@"
 }
