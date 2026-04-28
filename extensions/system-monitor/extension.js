@@ -189,12 +189,12 @@ class NetStatSection extends StatSection {
         GObject.registerClass(this);
     }
 
-    #formats = [{
+    #byteFormats = [{
         factor: 1000,
         unitFactor: 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'kilobyte',
+            unit: 'kilobyte-per-second',
             maximumFractionDigits: 1,
             minimumFractionDigits: 1,
         }),
@@ -203,7 +203,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'kilobyte',
+            unit: 'kilobyte-per-second',
             maximumFractionDigits: 0,
         }),
     }, {
@@ -211,7 +211,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'megabyte',
+            unit: 'megabyte-per-second',
             maximumFractionDigits: 1,
             minimumFractionDigits: 1,
         }),
@@ -220,7 +220,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'megabyte',
+            unit: 'megabyte-per-second',
             maximumFractionDigits: 0,
         }),
     }, {
@@ -228,7 +228,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'gigabyte',
+            unit: 'gigabyte-per-second',
             maximumFractionDigits: 1,
             minimumFractionDigits: 1,
         }),
@@ -237,7 +237,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'gigabyte',
+            unit: 'gigabyte-per-second',
             maximumFractionDigits: 0,
         }),
     }, {
@@ -245,7 +245,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000 * 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'terabyte',
+            unit: 'terabyte-per-second',
             maximumFractionDigits: 1,
             minimumFractionDigits: 1,
         }),
@@ -254,7 +254,7 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000 * 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'terabyte',
+            unit: 'terabyte-per-second',
             maximumFractionDigits: 0,
         }),
     }, {
@@ -262,25 +262,122 @@ class NetStatSection extends StatSection {
         unitFactor: 1000 * 1000 * 1000 * 1000 * 1000,
         formatter: new Intl.NumberFormat(undefined, {
             style: 'unit',
-            unit: 'petabyte',
+            unit: 'petabyte-per-second',
             maximumFractionDigits: 1,
             minimumFractionDigits: 1,
+        }),
+    }];
+
+    #bitFormats = [{
+        factor: 1000,
+        unitFactor: 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'kilobit-per-second',
+            maximumFractionDigits: 1,
+            minimumFractionDigits: 1,
+        }),
+    }, {
+        factor: 1000 * 10,
+        unitFactor: 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'kilobit-per-second',
+            maximumFractionDigits: 0,
+        }),
+    }, {
+        factor: 1000 * 1000,
+        unitFactor: 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'megabit-per-second',
+            maximumFractionDigits: 1,
+            minimumFractionDigits: 1,
+        }),
+    }, {
+        factor: 1000 * 1000 * 10,
+        unitFactor: 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'megabit-per-second',
+            maximumFractionDigits: 0,
+        }),
+    }, {
+        factor: 1000 * 1000 * 1000,
+        unitFactor: 1000 * 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'gigabit-per-second',
+            maximumFractionDigits: 1,
+            minimumFractionDigits: 1,
+        }),
+    }, {
+        factor: 1000 * 1000 * 1000 * 10,
+        unitFactor: 1000 * 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'gigabit-per-second',
+            maximumFractionDigits: 0,
+        }),
+    }, {
+        factor: 1000 * 1000 * 1000 * 1000,
+        unitFactor: 1000 * 1000 * 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'terabit-per-second',
+            maximumFractionDigits: 1,
+            minimumFractionDigits: 1,
+        }),
+    }, {
+        factor: 1000 * 1000 * 1000 * 1000 * 10,
+        unitFactor: 1000 * 1000 * 1000 * 1000,
+        formatter: new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'terabit-per-second',
+            maximumFractionDigits: 0,
         }),
     }];
 
     #lastBytes = 0;
     #lastHash = 0;
     #lastTime = 0;
+    #systemMonitorSettings = null;
+
+    constructor(iconName, accessibleName) {
+        super(iconName, accessibleName);
+
+        this.add_style_class_name('system-monitor-netstat-section');
+
+        // Try to load System Monitor settings
+        const schemaSource = Gio.SettingsSchemaSource.get_default();
+        const schema = schemaSource.lookup('org.gnome.gnome-system-monitor', true);
+        if (schema) {
+            this.#systemMonitorSettings = new Gio.Settings({
+                schema_id: 'org.gnome.gnome-system-monitor',
+            });
+            this.#systemMonitorSettings.connectObject('changed::network-in-bits',
+                () => this._update(), this);
+        }
+    }
 
     _getBytes(_netload) {
     }
 
-    _getFormat(bytes) {
-        for (let i = 1; i < this.#formats.length; i++) {
-            if (bytes < this.#formats.at(i).factor)
-                return this.#formats.at(i - 1);
+
+    _getFormat(formats, value) {
+        for (let i = 1; i < formats.length; i++) {
+            if (value < formats.at(i).factor)
+                return formats.at(i - 1);
         }
-        return this.#formats.at(-1);
+        return formats.at(-1);
+    }
+
+    _getDisplayValue(bytes) {
+        const showInBits = this.#systemMonitorSettings?.get_boolean('network-in-bits') ?? false;
+        const formats = showInBits ? this.#bitFormats : this.#byteFormats;
+        const value = showInBits ? bytes * 8 : bytes;
+        const {formatter, unitFactor} = this._getFormat(formats, value);
+        return formatter.format(value / unitFactor);
     }
 
     _update() {
@@ -320,8 +417,7 @@ class NetStatSection extends StatSection {
         this.#lastTime = time;
         this.#lastHash = hash;
 
-        const {unitFactor, formatter} = this._getFormat(dbytes);
-        this.label.text = formatter.format(dbytes / unitFactor);
+        this.label.text = this._getDisplayValue(dbytes);
     }
 }
 
