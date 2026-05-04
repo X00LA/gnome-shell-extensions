@@ -4,6 +4,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -15,6 +16,8 @@ class WindowMover {
         this._appSystem = Shell.AppSystem.get_default();
         this._appConfigs = new Map();
         this._appData = new Map();
+        this._pathRules = [];
+        this._windowCreatedEventId = 0;
 
         this._appSystem.connectObject('installed-changed',
             () => this._updateAppData(), this);
@@ -26,13 +29,67 @@ class WindowMover {
 
     _updateAppConfigs() {
         this._appConfigs.clear();
+        this._pathRules = [];
+        this._disconnectPathWatch();
 
         this._settings.get_strv('application-list').forEach(v => {
-            const [appId, num] = v.split(':');
-            this._appConfigs.set(appId, parseInt(num) - 1);
+            const [payload, num] = v.split(':');
+            const wsIndex = parseInt(num) - 1;
+
+            if (payload.startsWith('/'))
+                this._pathRules.push({path: payload, workspace: wsIndex});
+            else
+                this._appConfigs.set(payload, wsIndex);
         });
 
         this._updateAppData();
+
+        if (this._pathRules.length > 0) {
+            this._windowCreatedEventId = global.display.connect(
+                'window-created', (_display, metaWindow) => {
+                    this._checkPathRules(metaWindow);
+                });
+        }
+    }
+
+    _disconnectPathWatch() {
+        if (this._windowCreatedEventId) {
+            global.display.disconnect(this._windowCreatedEventId);
+            this._windowCreatedEventId = 0;
+        }
+    }
+
+    _exePathFromPid(pid) {
+        if (!pid)
+            return null;
+        try {
+            return GLib.file_read_link(`/proc/${pid}/exe`);
+        } catch {
+            return null;
+        }
+    }
+
+    _checkPathRules(metaWindow) {
+        if (metaWindow.is_override_redirect())
+            return;
+
+        const pid = metaWindow.get_pid();
+        if (pid <= 0)
+            return;
+
+        const exePath = this._exePathFromPid(pid);
+        if (!exePath)
+            return;
+
+        for (const rule of this._pathRules) {
+            if (exePath === rule.path) {
+                GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._moveWindow(metaWindow, rule.workspace);
+                    return GLib.SOURCE_REMOVE;
+                });
+                return;
+            }
+        }
     }
 
     _updateAppData() {
@@ -55,6 +112,8 @@ class WindowMover {
     }
 
     destroy() {
+        this._disconnectPathWatch();
+
         this._appSystem.disconnectObject(this);
         this._appSystem = null;
 
@@ -62,6 +121,7 @@ class WindowMover {
         this._settings = null;
 
         this._appConfigs.clear();
+        this._pathRules = [];
         this._updateAppData();
     }
 
