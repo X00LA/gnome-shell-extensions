@@ -8,7 +8,6 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import GTop from 'gi://GTop';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -18,6 +17,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import * as Stats from './stats.js';
 
 const THRESHOLD_HIGH = 0.80;
 
@@ -127,15 +128,14 @@ class CpuSection extends LoadStatSection {
         GObject.registerClass(this);
     }
 
-    #prevCpu = new GTop.glibtop_cpu();
+    #prevCpu = new Stats.CpuInfo();
 
     constructor(iconDir) {
         super(iconDir, 'processor-symbolic', _('CPU stats'));
     }
 
     _getLoadValue() {
-        const cpu = new GTop.glibtop_cpu();
-        GTop.glibtop_get_cpu(cpu);
+        const cpu = new Stats.CpuInfo();
 
         const total = cpu.total - this.#prevCpu.total;
         const user = cpu.user - this.#prevCpu.user;
@@ -158,8 +158,7 @@ class MemSection extends LoadStatSection {
     }
 
     _getLoadValue() {
-        const mem = new GTop.glibtop_mem();
-        GTop.glibtop_get_mem(mem);
+        const mem = new Stats.MemInfo();
 
         const {user, total} = mem;
         return user / Math.max(total, 1.0);
@@ -176,8 +175,7 @@ class SwapSection extends LoadStatSection {
     }
 
     _getLoadValue() {
-        const swap = new GTop.glibtop_swap();
-        GTop.glibtop_get_swap(swap);
+        const swap = new Stats.SwapInfo();
 
         const {used, total} = swap;
         return used / Math.max(total, 1.0);
@@ -284,23 +282,12 @@ class NetStatSection extends StatSection {
     }
 
     _update() {
-        const FLAG_LOOPBACK = 1 << 4; // GTop sucks
-
-        const netlist = new GTop.glibtop_netlist();
-        const ifnames = GTop.glibtop_get_netlist(netlist);
-
         let bytes = 0;
         let hash = 1n;
 
-        for (const ifname of ifnames) {
-            const netload = new GTop.glibtop_netload();
-            GTop.glibtop_get_netload(netload, ifname);
-
-            if (netload.if_flags & FLAG_LOOPBACK)
-                continue;
-
+        for (const netload of Stats.getNetloadInfos()) {
             bytes += this._getBytes(netload);
-            hash += strHash(ifname);
+            hash += strHash(netload.interfaceName);
         }
 
         const time = GLib.get_monotonic_time();
@@ -335,7 +322,7 @@ class UploadSection extends NetStatSection {
     }
 
     _getBytes(netload) {
-        return netload.bytes_out;
+        return netload.bytesSent;
     }
 }
 
@@ -349,7 +336,7 @@ class DownloadSection extends NetStatSection {
     }
 
     _getBytes(netload) {
-        return netload.bytes_in;
+        return netload.bytesReceived;
     }
 }
 
@@ -359,7 +346,6 @@ class Indicator extends PanelMenu.Button {
     }
 
     constructor(extension) {
-        GTop.glibtop_init();
         super(0.5, _('System stats'));
 
         this._settings = extension.getSettings();
