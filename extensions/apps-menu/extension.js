@@ -114,7 +114,14 @@ class CategoryMenuItem extends PopupMenu.PopupBaseMenuItem {
         else
             name = _('Favorites');
 
-        const label = new St.Label({text: name});
+        this._icon = this.getIcon();
+        this.add_child(this._icon);
+
+        const label = new St.Label({
+            text: name,
+            y_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this.add_child(label);
         this.actor.label_actor = label;
 
@@ -215,6 +222,20 @@ class CategoryMenuItem extends PopupMenu.PopupBaseMenuItem {
 
         this._button.selectCategory(this._category);
         this._button.scrollToCatButton(this);
+    }
+
+    getIcon() {
+        let stIcon = new St.Icon({
+            icon_size: APPLICATION_ICON_SIZE,
+            style_class: 'icon-dropshadow',
+        });
+
+        if (this._category)
+            stIcon.set_gicon(this._category.get_icon());
+        else
+            stIcon.icon_name = 'emblem-favorite';
+
+        return stIcon;
     }
 }
 
