@@ -46,6 +46,10 @@ class Rule extends GObject.Object {
             'app-info', null, null,
             GObject.ParamFlags.READWRITE,
             GioUnix.DesktopAppInfo),
+        'exec-path': GObject.ParamSpec.string(
+            'exec-path', null, null,
+            GObject.ParamFlags.READWRITE,
+            ''),
         'workspace': GObject.ParamSpec.uint(
             'workspace', null, null,
             GObject.ParamFlags.READWRITE,
@@ -54,6 +58,10 @@ class Rule extends GObject.Object {
 
     static {
         GObject.registerClass(this);
+    }
+
+    get storageKey() {
+        return this.exec_path || this.app_info.get_id();
     }
 }
 
@@ -79,15 +87,20 @@ class RulesList extends GObject.Object {
 
     append(appInfo) {
         const pos = this.#rules.length;
-
         this.#rules.push(new Rule({appInfo}));
         this.#saveRules();
-
         this.items_changed(pos, 0, 1);
     }
 
-    remove(id) {
-        const pos = this.#rules.findIndex(r => r.appInfo.get_id() === id);
+    appendPath(execPath) {
+        const pos = this.#rules.length;
+        this.#rules.push(new Rule({execPath}));
+        this.#saveRules();
+        this.items_changed(pos, 0, 1);
+    }
+
+    remove(key) {
+        const pos = this.#rules.findIndex(r => r.storageKey === key);
         if (pos < 0)
             return;
 
@@ -97,8 +110,8 @@ class RulesList extends GObject.Object {
         this.items_changed(pos, 1, 0);
     }
 
-    changeWorkspace(id, workspace) {
-        const pos = this.#rules.findIndex(r => r.appInfo.get_id() === id);
+    changeWorkspace(key, workspace) {
+        const pos = this.#rules.findIndex(r => r.storageKey === key);
         if (pos < 0)
             return;
 
@@ -109,7 +122,7 @@ class RulesList extends GObject.Object {
     #saveRules() {
         this.#settings.block_signal_handler(this.#changedId);
         this.#settings.set_strv(SETTINGS_KEY,
-            this.#rules.map(r => `${r.app_info.get_id()}:${r.workspace}`));
+            this.#rules.map(r => `${r.storageKey}:${r.workspace}`));
         this.#settings.unblock_signal_handler(this.#changedId);
     }
 
@@ -118,12 +131,17 @@ class RulesList extends GObject.Object {
 
         this.#rules = [];
         for (const stringRule of this.#settings.get_strv(SETTINGS_KEY)) {
-            const [id, workspace] = stringRule.split(':');
-            const appInfo = GioUnix.DesktopAppInfo.new(id);
-            if (appInfo)
-                this.#rules.push(new Rule({appInfo, workspace}));
-            else
-                log(`Invalid ID ${id}`);
+            const [payload, workspace] = stringRule.split(':');
+
+            if (payload.startsWith('/')) {
+                this.#rules.push(new Rule({execPath: payload, workspace}));
+            } else {
+                const appInfo = GioUnix.DesktopAppInfo.new(payload);
+                if (appInfo)
+                    this.#rules.push(new Rule({appInfo, workspace}));
+                else
+                    log(`Invalid ID ${payload}`);
+            }
         }
         this.items_changed(0, removed, this.#rules.length);
     }
@@ -181,10 +199,13 @@ class AutoMoveSettingsWidget extends Adw.PreferencesGroup {
     _addNewRule() {
         const dialog = new NewRuleDialog(this.get_root(), this._settings);
         dialog.connect('response', (dlg, id) => {
-            const appInfo = id === Gtk.ResponseType.OK
-                ? dialog.get_widget().get_app_info() : null;
-            if (appInfo)
-                this._rules.append(appInfo);
+            if (id === Gtk.ResponseType.OK) {
+                const execPath = dialog.getExecPath();
+                if (execPath)
+                    this._rules.appendPath(execPath);
+                else
+                    this._rules.append(dialog.get_widget().get_app_info());
+            }
             dialog.destroy();
         });
         dialog.show();
@@ -254,17 +275,22 @@ class RuleRow extends Adw.ActionRow {
     }
 
     constructor(rule) {
-        const {appInfo} = rule;
-        const id = appInfo.get_id();
+        const key = rule.storageKey;
+        const isPath = !!rule.exec_path;
+        const title = isPath
+            ? rule.exec_path
+            : rule.app_info.get_display_name();
 
         super({
             activatable: false,
-            title: rule.appInfo.get_display_name(),
+            title,
         });
 
         const icon = new Gtk.Image({
             css_classes: ['icon-dropshadow'],
-            gicon: appInfo.get_icon(),
+            gicon: isPath
+                ? new Gio.ThemedIcon({name: 'application-x-executable'})
+                : rule.app_info.get_icon(),
             pixel_size: 32,
         });
         this.add_prefix(icon);
@@ -277,12 +303,12 @@ class RuleRow extends Adw.ActionRow {
 
         wsButton.connect('notify::number', () => {
             this.activate_action('rules.change-workspace',
-                new GLib.Variant('(si)', [id, wsButton.number]));
+                new GLib.Variant('(si)', [key, wsButton.number]));
         });
 
         const button = new Gtk.Button({
             action_name: 'rules.remove',
-            action_target: new GLib.Variant('s', id),
+            action_target: new GLib.Variant('s', key),
             icon_name: 'edit-delete-symbolic',
             has_frame: false,
             valign: Gtk.Align.CENTER,
@@ -331,13 +357,40 @@ class NewRuleDialog extends Gtk.AppChooserDialog {
             show_other: true, // hide more button
         });
 
+        const pathBox = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 6,
+        });
+        const pathLabel = new Gtk.Label({
+            label: _('Or specify executable path:'),
+        });
+        this._pathEntry = new Gtk.Entry({
+            placeholder_text: '/usr/bin/example',
+        });
+        pathBox.append(pathLabel);
+        pathBox.append(this._pathEntry);
+        this.get_content_area().append(pathBox);
+
         this.get_widget().connect('application-selected',
+            this._updateSensitivity.bind(this));
+        this._pathEntry.connect('changed',
             this._updateSensitivity.bind(this));
         this._updateSensitivity();
     }
 
+    getExecPath() {
+        const text = this._pathEntry.text.trim();
+        return text.startsWith('/') ? text : '';
+    }
+
     _updateSensitivity() {
         const rules = this._settings.get_strv(SETTINGS_KEY);
+        const execPath = this.getExecPath();
+        if (execPath) {
+            this.set_response_sensitive(Gtk.ResponseType.OK,
+                !rules.some(r => r.startsWith(execPath)));
+            return;
+        }
         const appInfo = this.get_widget().get_app_info();
         this.set_response_sensitive(Gtk.ResponseType.OK,
             appInfo && !rules.some(i => i.startsWith(appInfo.get_id())));
