@@ -19,7 +19,15 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+Gio._promisify(
+    Gio.File.prototype,
+    'load_contents_async',
+    'load_contents_finish'
+);
+
 const THRESHOLD_HIGH = 0.80;
+const THRESHOLD_TEMPERATURE_HIGH = 80;
+
 
 // adapted from load-graph.cpp in gnome-system-monitor
 /**
@@ -99,6 +107,98 @@ class StatSection extends St.BoxLayout {
     }
 }
 
+class TempSection extends StatSection {
+    static {
+        GObject.registerClass(this);
+    }
+
+    #formatter = new Intl.NumberFormat(undefined, {
+        style: 'unit',
+        unit: 'celsius',
+        maximumFractionDigits: 0,
+    });
+
+    constructor(iconDir) {
+        super(iconDir, 'temperature-symbolic', _('Temperature stats'));
+
+        // Build a list of interesting hwmon temperature files.
+        //
+        // First, iterate over the respective paths in `/sys/class/`, then try
+        // to find files that contain temperature information.
+        this.tempPaths = [];
+        const sysPath = Gio.File.new_for_path('/sys/class/hwmon');
+        const iterHwmon = sysPath.enumerate_children(
+            'standard::*',
+            Gio.FileQueryInfoFlags.NONE,
+            null
+        );
+
+        for (const fileInfoHwmon of iterHwmon) {
+            if (fileInfoHwmon.get_file_type() !== Gio.FileType.DIRECTORY)
+                continue;
+
+            // Try to get `temp[X]_input` files from the directories.
+            const currDirName = fileInfoHwmon.get_name();
+            const currDirPath = sysPath.get_child(currDirName);
+            const iterSubDir = currDirPath.enumerate_children(
+                'standard::*',
+                Gio.FileQueryInfoFlags.NONE,
+                null
+            );
+
+            for (const fileInfoSubDir of iterSubDir) {
+                const childName = fileInfoSubDir.get_name();
+                if (childName.match(/^temp\d+_input$/)) {
+                    const childPath = currDirPath.get_child(childName).get_path();
+                    this.tempPaths.push(childPath);
+                }
+            }
+        }
+
+        // Create text decoder instance to decode files into strings.
+        this.decoder = new TextDecoder('utf-8');
+    }
+
+    async _getTemperature() {
+        let maxValue = null;
+
+        /* eslint-disable no-await-in-loop */
+        for (const myFileName of this.tempPaths) {
+            try {
+                const myFile = Gio.File.new_for_path(myFileName);
+                const content = (await myFile.load_contents_async(null))[0];
+                const tempValue = parseInt(this.decoder.decode(content));
+                if (maxValue === null || tempValue > maxValue)
+                    maxValue = tempValue;
+            } catch {
+                // Some files can't be read somehow. Just ignore this error.
+                continue;
+            }
+        }
+        /* eslint-enable no-await-in-loop */
+
+        if (maxValue !== null)
+            maxValue /= 1000.0;
+
+        return maxValue;
+    }
+
+    async _update() {
+        const temp = await this._getTemperature();
+        if (temp === null) {
+            this.label.text = _('N/A');
+            this.remove_style_class_name('high-usage');
+            return;
+        }
+
+        this.label.text = this.#formatter.format(temp);
+
+        if (temp >= THRESHOLD_TEMPERATURE_HIGH)
+            this.add_style_class_name('high-usage');
+        else
+            this.remove_style_class_name('high-usage');
+    }
+}
 class LoadStatSection extends StatSection {
     static {
         GObject.registerClass(this);
@@ -409,6 +509,12 @@ class Indicator extends PanelMenu.Button {
             Gio.SettingsBindFlags.GET);
         box.add_child(this._dlSection);
 
+        this._tempSection = new TempSection(iconDir);
+        this._settings.bind('show-temperature',
+            this._tempSection, 'visible',
+            Gio.SettingsBindFlags.GET);
+        box.add_child(this._tempSection);
+
         this.menu.addMenuItem(
             new PopupMenu.PopupSeparatorMenuItem(_('Show')));
 
@@ -422,6 +528,8 @@ class Indicator extends PanelMenu.Button {
             () => this._toggleSettings('show-upload'));
         this._dlItem = this.menu.addAction(_('Download'),
             () => this._toggleSettings('show-download'));
+        this._tempItem = this.menu.addAction('Temperature',
+            () => this._toggleSettings('show-temperature'));
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
@@ -469,6 +577,9 @@ class Indicator extends PanelMenu.Button {
             ? PopupMenu.Ornament.CHECK
             : PopupMenu.Ornament.NONE);
         this._dlItem.setOrnament(this._settings.get_boolean('show-download')
+            ? PopupMenu.Ornament.CHECK
+            : PopupMenu.Ornament.NONE);
+        this._tempItem.setOrnament(this._settings.get_boolean('show-temperature')
             ? PopupMenu.Ornament.CHECK
             : PopupMenu.Ornament.NONE);
 
