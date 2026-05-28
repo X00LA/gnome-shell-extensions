@@ -8,6 +8,7 @@ extension_data += configure_file(
   configuration: metadata_conf
 )
 
+extension_sources += files('stats.js')
 extension_data += files('stylesheet.css')
 extension_schemas += files('schemas/' + metadata_conf.get('gschemaname') + '.gschema.xml')
 
