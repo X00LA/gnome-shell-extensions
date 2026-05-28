@@ -41,6 +41,9 @@ class WindowMover {
             .filter(a => !ids.includes(a.id));
         removedApps.forEach(app => {
             app.disconnectObject(this);
+            const data = this._appData.get(app);
+            if (data)
+                data.windows = [];
             this._appData.delete(app);
         });
 
@@ -61,8 +64,12 @@ class WindowMover {
         this._settings.disconnectObject(this);
         this._settings = null;
 
+        this._appData.forEach((data, app) => {
+            app.disconnectObject(this);
+            data.windows = [];
+        });
+        this._appData.clear();
         this._appConfigs.clear();
-        this._updateAppData();
     }
 
     _moveWindow(window, workspaceNum) {
