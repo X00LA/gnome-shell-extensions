@@ -125,6 +125,7 @@ class RulesList extends GObject.Object {
             else
                 log(`Invalid ID ${id}`);
         }
+        this.#rules.sort((a, b) => a.workspace - b.workspace);
         this.items_changed(0, removed, this.#rules.length);
     }
 
